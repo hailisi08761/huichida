@@ -52,7 +52,8 @@ import {
 import { SmartImportResult } from './utils/smartImportParser';
 
 const STORAGE_PI_KEY = 'huichida_pi_draft_v1';
-const STORAGE_COMPANY_KEY = 'yitong_pi_company_v1';
+const STORAGE_COMPANY_KEY = 'huichida_company_v2';
+const LEGACY_COMPANY_KEY = 'yitong_pi_company_v1';
 
 type ZoomMode = 'fit' | '75' | '100';
 
@@ -104,7 +105,9 @@ export default function App() {
 
   const [sellerInfo, setSellerInfo] = useState<SellerInfo>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_COMPANY_KEY);
+      const saved =
+        localStorage.getItem(STORAGE_COMPANY_KEY) ||
+        localStorage.getItem(LEGACY_COMPANY_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as { seller?: SellerInfo };
         if (parsed.seller) return parsed.seller;
@@ -645,9 +648,15 @@ export default function App() {
         <a
           href="#top"
           onClick={(e) => e.preventDefault()}
-          className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
         >
-          汇驰达PI报价
+          <img
+            src="/assets/aistudio/___logo___280ecf05.png"
+            alt="汇驰达 Logo"
+            className="h-7 w-auto object-contain mix-blend-multiply shrink-0"
+            referrerPolicy="no-referrer"
+          />
+          <span>汇驰达PI报价</span>
         </a>
 
         {/* Zone 2: Clean single-line utility links */}

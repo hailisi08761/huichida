@@ -29,6 +29,7 @@ export interface BankInfo {
   beneficiaryBankAddress: string;
   bankCode: string;
   branchCode: string;
+  attention?: string;
 }
 
 export interface ProductItem {

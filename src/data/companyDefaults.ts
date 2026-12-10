@@ -9,17 +9,19 @@ export const DEFAULT_SELLER_INFO: SellerInfo = {
 };
 
 export const DEFAULT_BANK_INFO: BankInfo = {
-  beneficiaryName: 'Hubei Yitong Automobile Import And Export Trading Co., Ltd.',
-  beneficiaryAccountNumber: '3996000879031',
-  swiftCode: 'CITIHKHX or CITIHKHXXXX',
+  beneficiaryName: 'HK Zhituoda International Trade Co., Limited',
+  beneficiaryAccountNumber: '63003936352',
+  swiftCode: 'CHASHKHH or CHASHKHHXXX',
   countryRegion: 'HongKong',
   beneficiaryAddress:
-    '26/F., TOWER ONE, TIME SQUARE 1 MATHESON STREET CAUSEWAY BAY HK',
-  beneficiaryBank: 'CITIBANK, N.A., HONG KONG BRANCH',
+    '26/F., TOWER ONE, TIMES SQUARE 1 MATHESON STREET CAUSEWAY BAY HK',
+  beneficiaryBank: 'JPMorgan Chase Bank, N.A., Hong Kong Branch',
   beneficiaryBankAddress:
-    'Champion Tower, Three Garden Road, Central, Hong Kong',
-  bankCode: '006',
-  branchCode: '391',
+    'The Quayside, 18/F Tower 1, 77 Hoi Bun Road, Kwun Tong, Hong Kong',
+  bankCode: '007',
+  branchCode: '863',
+  attention:
+    'Please pay attention to fill in the correct Beneficiary Account Number, as the beneficiary bank will review the Beneficiary account number to receive the payment. Meanwhile, it is recommended that US J.P.Morgan bank (CHASUS33 or CHASUS33XXX) is designated as the transit bank when remitting US dollars (USD) to reduce the risk of automatic remittance of foreign exchange by the transit bank. This account is unable to receive payments from Russia',
 };
 
 export function formatPiDate(dateObj = new Date()): string {

@@ -280,6 +280,17 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
                 {sc.branchCode}
                 {bank.branchCode}
               </div>
+              {bank.attention && (
+                <div
+                  style={{
+                    marginTop: '3px',
+                    fontSize: '7.2pt',
+                    lineHeight: 1.22,
+                  }}
+                >
+                  Attention: {bank.attention}
+                </div>
+              )}
             </div>
           </div>
         </div>

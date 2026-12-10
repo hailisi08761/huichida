@@ -48,7 +48,7 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
               卖方公司与开户行信息 (Seller &amp; Bank)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              默认已锁定为您现有 PI 方案中的湖北易通公司信息与香港花旗银行账户
+              默认已锁定为湖北易通公司信息与香港智拓达-ACP账户（香港摩根银行）
             </p>
           </div>
           <button
@@ -232,6 +232,19 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                     setDraftBank({ ...draftBank, beneficiaryBankAddress: e.target.value })
                   }
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Attention（收款及中转行备注，留空则不在单据中显示）
+                </label>
+                <textarea
+                  rows={3}
+                  value={draftBank.attention || ''}
+                  onChange={(e) =>
+                    setDraftBank({ ...draftBank, attention: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-xs leading-relaxed border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>

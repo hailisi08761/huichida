@@ -248,6 +248,17 @@ export const ProformaInvoiceSheet: React.FC<ProformaInvoiceSheetProps> = ({
               {copy.branchCode}
               {bank.branchCode}
             </div>
+            {bank.attention && (
+              <div
+                style={{
+                  marginTop: '3px',
+                  fontSize: '7.4pt',
+                  lineHeight: 1.24,
+                }}
+              >
+                Attention: {bank.attention}
+              </div>
+            )}
           </div>
         </div>
       </div>
