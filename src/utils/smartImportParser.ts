@@ -1,4 +1,5 @@
 import {
+  IncotermType,
   PaymentPlanType,
   PiLanguage,
   ProductItem,
@@ -15,6 +16,7 @@ export interface SmartImportResult {
   buyerTel?: string;
   originPort?: string;
   destinationPort?: string;
+  shippingTerms?: IncotermType;
   modeKey?: ShipmentModeKey;
   paymentPlan?: PaymentPlanType;
   paymentPercent?: number;
@@ -320,6 +322,12 @@ export function parseSmartImportText(rawText: string): SmartImportResult {
     }
   }
 
+  // Detect Incoterms
+  const incotermMatch = normalized.match(/\b(FOB|CIF|CFR|EXW|DAP)\b/i);
+  if (incotermMatch) {
+    result.shippingTerms = incotermMatch[1].toUpperCase() as IncotermType;
+  }
+
   // Detect Transport Mode
   if (/(?:by\s*sea|海运|海路|maritime|marítima)/i.test(lowerAll)) {
     result.modeKey = 'sea';
@@ -413,7 +421,7 @@ export function parseSmartImportText(rawText: string): SmartImportResult {
 
     // Origin Port
     const originMatch = line.match(
-      /^(?:Origin\s*Port|POL|From|起运港|出发港|起运口岸|装运港)\s*[:：]\s*(.+)$/i
+      /^(?:起运港\s*Port\s*of\s*Loading|Port\s*of\s*Loading|Origin\s*Port|POL|From|起运港|出发港|起运口岸|装运港)\s*[:：]\s*(.+)$/i
     );
     if (originMatch) {
       result.originPort = cleanLabelValue(originMatch[1]);
@@ -423,10 +431,20 @@ export function parseSmartImportText(rawText: string): SmartImportResult {
 
     // Destination Port
     const destMatch = line.match(
-      /^(?:Destination\s*Port|Dest\s*Port|POD|Destination|目的港|目的地|卸货港|港口)\s*[:：]\s*(.+)$/i
+      /^(?:目的港\s*Final\s*Destination|Final\s*Destination|Destination\s*Port|Dest\s*Port|POD|Destination|目的港|目的地|卸货港|港口)\s*[:：]\s*(.+)$/i
     );
     if (destMatch) {
       result.destinationPort = cleanLabelValue(destMatch[1]);
+      activeSection = 'none';
+      continue;
+    }
+
+    // Shipping Terms (FOB / CIF / etc.)
+    const termsMatch = line.match(
+      /^(?:运输条款\s*Shipping\s*Terms|Shipping\s*Terms|Incoterms|贸易术语|运输条款)\s*[:：]\s*(FOB|CIF|CFR|EXW|DAP)/i
+    );
+    if (termsMatch) {
+      result.shippingTerms = termsMatch[1].toUpperCase() as IncotermType;
       activeSection = 'none';
       continue;
     }

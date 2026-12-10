@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { CompanyInfoModal } from './components/CompanyInfoModal';
 import { ProformaInvoiceSheet } from './components/ProformaInvoiceSheet';
+import { SalesContractSheet } from './components/SalesContractSheet';
 import { SmartImportModal } from './components/SmartImportModal';
 import {
   createBlankPi,
@@ -28,6 +29,8 @@ import {
 } from './data/companyDefaults';
 import {
   BankInfo,
+  DocumentType,
+  IncotermType,
   PaymentPlanType,
   PiLanguage,
   ProductItem,
@@ -78,6 +81,8 @@ function hydratePiDraft(raw: unknown): ProformaInvoiceData {
     shipping: {
       ...baseBlank.shipping,
       ...(candidate.shipping || {}),
+      shippingTerms: candidate.shipping?.shippingTerms || 'FOB',
+      transportationInsurance: candidate.shipping?.transportationInsurance ?? '',
       paymentPlan: candidate.shipping?.paymentPlan || 'full_100',
       piValidityDays: candidate.shipping?.piValidityDays ?? 5,
     },
@@ -123,6 +128,7 @@ export default function App() {
     return DEFAULT_BANK_INFO;
   });
 
+  const [activeDoc, setActiveDoc] = useState<DocumentType>('pi');
   const [isCompanyModalOpen, setIsCompanyModalOpen] = useState(false);
   const [isSmartImportOpen, setIsSmartImportOpen] = useState(false);
   const [showAdvancedTerms, setShowAdvancedTerms] = useState(false);
@@ -133,7 +139,9 @@ export default function App() {
   const [copiedWords, setCopiedWords] = useState(false);
 
   const previewViewportRef = useRef<HTMLDivElement | null>(null);
-  const exportSheetRef = useRef<HTMLDivElement | null>(null);
+  const exportPiRef = useRef<HTMLDivElement | null>(null);
+  const exportScPage1Ref = useRef<HTMLDivElement | null>(null);
+  const exportScPage2Ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
@@ -495,6 +503,7 @@ export default function App() {
           ...prev.shipping,
           originPort: inferred.originPort,
           destinationPort: inferred.destinationPort,
+          shippingTerms: parsed.shippingTerms || prev.shipping.shippingTerms,
           transportRoute: inferred.transportRoute,
           modeKey: inferred.modeKey,
           modeOfShipment: inferred.modeOfShipment,
@@ -507,15 +516,15 @@ export default function App() {
     setExportError(null);
   };
 
-  const getExportFileBaseName = () => {
+  const getExportFileBaseName = (docType: DocumentType = activeDoc) => {
     const rawName = (piData.buyer.name || '').trim() || (sellerInfo.name || '').trim() || '汇驰达';
     const sanitized = rawName.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
-    return `${sanitized} PI`;
+    return `${sanitized} ${docType.toUpperCase()}`;
   };
 
   const handlePrint = () => {
     const prevTitle = document.title;
-    document.title = getExportFileBaseName();
+    document.title = getExportFileBaseName(activeDoc);
     window.print();
     setTimeout(() => {
       document.title = prevTitle;
@@ -532,19 +541,23 @@ export default function App() {
     }
   };
 
-  const handleDownloadPdf = async () => {
-    const targetNode = exportSheetRef.current;
-    if (!targetNode || isExporting) return;
+  const renderElementListToPdf = async (nodes: HTMLDivElement[], filename: string) => {
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
 
-    setIsExporting(true);
-    setExportError(null);
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    });
 
-    try {
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    let isFirstPdfPage = true;
 
-      const canvas = await html2canvas(targetNode, {
+    for (const node of nodes) {
+      const canvas = await html2canvas(node, {
         scale: 3,
         useCORS: true,
         backgroundColor: '#ffffff',
@@ -552,31 +565,69 @@ export default function App() {
       });
 
       const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
-
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
       const imgWidth = pageWidth;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
       let heightLeft = imgHeight;
       let position = 0;
 
+      if (!isFirstPdfPage) {
+        pdf.addPage();
+      }
+      isFirstPdfPage = false;
+
       pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
       heightLeft -= pageHeight;
 
-      while (heightLeft > 1) {
+      while (heightLeft > 2) {
         position = heightLeft - imgHeight;
         pdf.addPage();
         pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
         heightLeft -= pageHeight;
       }
+    }
 
-      pdf.save(`${getExportFileBaseName()}.pdf`);
+    pdf.save(`${filename}.pdf`);
+  };
+
+  const handleDownloadPdf = async (docType: DocumentType = activeDoc) => {
+    if (isExporting) return;
+
+    const nodes =
+      docType === 'pi'
+        ? ([exportPiRef.current].filter(Boolean) as HTMLDivElement[])
+        : ([exportScPage1Ref.current, exportScPage2Ref.current].filter(Boolean) as HTMLDivElement[]);
+
+    if (nodes.length === 0) return;
+
+    setIsExporting(true);
+    setExportError(null);
+
+    try {
+      await renderElementListToPdf(nodes, getExportFileBaseName(docType));
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? `PDF 导出失败：${err.message}` : 'PDF 导出失败，请重试或使用打印导出。'
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleDownloadBoth = async () => {
+    if (isExporting) return;
+    const piNodes = [exportPiRef.current].filter(Boolean) as HTMLDivElement[];
+    const scNodes = [exportScPage1Ref.current, exportScPage2Ref.current].filter(
+      Boolean
+    ) as HTMLDivElement[];
+    if (piNodes.length === 0 || scNodes.length === 0) return;
+
+    setIsExporting(true);
+    setExportError(null);
+
+    try {
+      await renderElementListToPdf(piNodes, getExportFileBaseName('pi'));
+      await renderElementListToPdf(scNodes, getExportFileBaseName('sc'));
     } catch (err) {
       setExportError(
         err instanceof Error ? `PDF 导出失败：${err.message}` : 'PDF 导出失败，请重试或使用打印导出。'
@@ -635,12 +686,16 @@ export default function App() {
         <div className="flex items-center shrink-0">
           <button
             type="button"
-            onClick={handleDownloadPdf}
+            onClick={() => handleDownloadPdf(activeDoc)}
             disabled={isExporting}
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            {isExporting ? '正在生成 PDF...' : '下载 PDF 报价单'}
+            {isExporting
+              ? '正在生成 PDF...'
+              : activeDoc === 'pi'
+                ? '下载 PI 报价单'
+                : '下载 SC 销售合同'}
           </button>
         </div>
       </header>
@@ -992,11 +1047,11 @@ export default function App() {
               </button>
             </div>
 
-            {/* Dedicated Port Inputs */}
+            {/* Dedicated Port & Incoterms Inputs */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
-                  起运港口 / 口岸 (Origin Port)
+                  起运港口 / 口岸 (Port of Loading)
                 </label>
                 <input
                   type="text"
@@ -1015,13 +1070,60 @@ export default function App() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
-                  目的港口 / 城市 (Destination Port)
+                  目的港口 / 城市 (Final Destination)
                 </label>
                 <input
                   type="text"
                   value={piData.shipping.destinationPort}
                   onChange={(e) => handlePortChange('destinationPort', e.target.value)}
-                  placeholder="输入港口或城市，如 Callao / Toamasina / Almaty"
+                  placeholder="输入港口或城市，如 Abidjan / Callao / Almaty"
+                  className="w-full px-3 py-2 text-sm bg-slate-50/60 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:border-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  贸易术语 (SC 运输条款)
+                </label>
+                <select
+                  value={piData.shipping.shippingTerms}
+                  onChange={(e) =>
+                    setPiData({
+                      ...piData,
+                      shipping: {
+                        ...piData.shipping,
+                        shippingTerms: e.target.value as IncotermType,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 text-sm bg-slate-50/60 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:border-slate-900"
+                >
+                  <option value="FOB">FOB</option>
+                  <option value="CIF">CIF</option>
+                  <option value="CFR">CFR</option>
+                  <option value="EXW">EXW</option>
+                  <option value="DAP">DAP</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  4. 运输保险 (SC 选填)
+                </label>
+                <input
+                  type="text"
+                  value={piData.shipping.transportationInsurance}
+                  onChange={(e) =>
+                    setPiData({
+                      ...piData,
+                      shipping: {
+                        ...piData.shipping,
+                        transportationInsurance: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="FOB 默认留空，或填写投保说明"
                   className="w-full px-3 py-2 text-sm bg-slate-50/60 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:border-slate-900"
                 />
               </div>
@@ -1356,45 +1458,82 @@ export default function App() {
           ref={previewViewportRef}
           className="flex-1 bg-[#E8ECF2] lg:h-[calc(100vh-3.5rem)] overflow-auto flex flex-col items-center py-6 px-4 sm:px-6"
         >
-          {/* Preview Toolbar */}
-          <div className="no-print w-full max-w-[794px] flex items-center justify-between mb-4 text-xs text-slate-600">
-            <div className="flex items-center gap-2">
-              <span className="font-medium text-slate-800">A4 正式报价单预览</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {piData.language === 'en'
-                  ? 'English'
-                  : piData.language === 'fr'
-                    ? 'Français'
-                    : 'Español'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono-tabular">210 × 297 mm</span>
-              <span aria-hidden="true">·</span>
-              <span>{piData.showSeal ? '已盖章' : '未盖章'}</span>
-            </div>
-
-            <div className="flex items-center gap-1 p-0.5 bg-white border border-slate-200 rounded-md">
-              {(
-                [
-                  { id: 'fit', label: '适应' },
-                  { id: '75', label: '75%' },
-                  { id: '100', label: '100%' },
-                ] as const
-              ).map((opt) => (
+          {/* Preview Toolbar: PI / SC Switcher + Dual Export + Zoom */}
+          <div className="no-print w-full max-w-[794px] flex flex-wrap items-center justify-between gap-3 mb-4 text-xs text-slate-600">
+            <div className="flex items-center gap-3">
+              {/* PI vs SC Segmented Switcher */}
+              <div className="flex items-center gap-1 p-0.5 bg-white border border-slate-200 rounded-md">
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => setZoomMode(opt.id)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
-                    zoomMode === opt.id
+                  onClick={() => setActiveDoc('pi')}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    activeDoc === 'pi'
                       ? 'bg-slate-900 text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {opt.label}
+                  PI 形式发票 (1页)
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setActiveDoc('sc')}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    activeDoc === 'sc'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  SC 外销合同 (2页)
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleDownloadBoth}
+                disabled={isExporting}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                title="一次同时导出 PI 和 SC 两份 PDF"
+              >
+                <Download className="w-3.5 h-3.5" />
+                一键导出 PI + SC
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="hidden sm:flex items-center gap-2">
+                <span>
+                  {piData.language === 'en'
+                    ? 'English'
+                    : piData.language === 'fr'
+                      ? 'Français'
+                      : 'Español'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{piData.showSeal ? '已盖章' : '未盖章'}</span>
+              </div>
+
+              <div className="flex items-center gap-1 p-0.5 bg-white border border-slate-200 rounded-md">
+                {(
+                  [
+                    { id: 'fit', label: '适应' },
+                    { id: '75', label: '75%' },
+                    { id: '100', label: '100%' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setZoomMode(opt.id)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      zoomMode === opt.id
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1403,7 +1542,7 @@ export default function App() {
             className="flex justify-center"
             style={{
               width: `calc(210mm * ${activeScale})`,
-              minHeight: `calc(297mm * ${activeScale})`,
+              minHeight: `calc(${activeDoc === 'sc' ? '610mm' : '297mm'} * ${activeScale})`,
             }}
           >
             <div
@@ -1412,19 +1551,28 @@ export default function App() {
                 transformOrigin: 'top center',
                 width: '210mm',
               }}
-              className="shadow-[0_6px_28px_rgba(15,23,42,0.12)]"
             >
-              <ProformaInvoiceSheet
-                data={piData}
-                seller={sellerInfo}
-                bank={bankInfo}
-              />
+              {activeDoc === 'pi' ? (
+                <div className="shadow-[0_6px_28px_rgba(15,23,42,0.12)]">
+                  <ProformaInvoiceSheet
+                    data={piData}
+                    seller={sellerInfo}
+                    bank={bankInfo}
+                  />
+                </div>
+              ) : (
+                <SalesContractSheet
+                  data={piData}
+                  seller={sellerInfo}
+                  bank={bankInfo}
+                />
+              )}
             </div>
           </div>
         </main>
       </div>
 
-      {/* Hidden Full-Scale Offscreen Sheet for Crisp 3x PDF Export */}
+      {/* Hidden Full-Scale Offscreen Sheets for Crisp 3x PDF Export (PI + SC Page 1 & 2) */}
       <div
         aria-hidden="true"
         className="no-print"
@@ -1438,7 +1586,14 @@ export default function App() {
         }}
       >
         <ProformaInvoiceSheet
-          sheetRef={exportSheetRef}
+          sheetRef={exportPiRef}
+          data={piData}
+          seller={sellerInfo}
+          bank={bankInfo}
+        />
+        <SalesContractSheet
+          page1Ref={exportScPage1Ref}
+          page2Ref={exportScPage2Ref}
           data={piData}
           seller={sellerInfo}
           bank={bankInfo}

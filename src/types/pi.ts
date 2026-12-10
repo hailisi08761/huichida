@@ -1,6 +1,10 @@
 export type PiLanguage = 'en' | 'fr' | 'es';
 
+export type DocumentType = 'pi' | 'sc';
+
 export type PaymentPlanType = 'full_100' | 'deposit_30_70' | 'custom_split';
+
+export type IncotermType = 'FOB' | 'CIF' | 'CFR' | 'EXW' | 'DAP';
 
 export interface BuyerInfo {
   name: string;
@@ -40,6 +44,8 @@ export type ShipmentModeKey = 'sea' | 'land' | 'rail' | 'air' | 'multimodal';
 export interface ShippingTerms {
   originPort: string;
   destinationPort: string;
+  shippingTerms: IncotermType;
+  transportationInsurance: string;
   transportRoute: string;
   modeKey: ShipmentModeKey;
   modeOfShipment: string;

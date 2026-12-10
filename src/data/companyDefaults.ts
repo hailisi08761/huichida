@@ -36,51 +36,6 @@ export function generatePiNumber(dateObj = new Date()): string {
   return `HYZY-YT-${yy}${mm}${dd}`;
 }
 
-export const REFERENCE_SAMPLE_PI: ProformaInvoiceData = {
-  language: 'en',
-  piNumber: 'HYZY-YT-261114',
-  date: '2026/11/14',
-  buyer: {
-    name: 'ESTA ES MI EMPRESA AMIGO',
-    address: 'Jr los mangos 340\nUcayali Coronel Portillo manantay',
-    tel: '051-920665609',
-  },
-  products: [
-    {
-      id: 'item-1',
-      model: 'Jetour',
-      description: 'Jetour 2025 Montaña y Mar T1 C-DM 1.5T 150km Exploración Automático',
-      quantity: 1,
-      unitPrice: 17000,
-    },
-    {
-      id: 'item-2',
-      model: 'Hyundai Elantra',
-      description: '2026 model 1.SL CVT GLX Elite Edition',
-      quantity: 1,
-      unitPrice: 11000,
-    },
-  ],
-  shipping: {
-    originPort: 'Nansha Port, Guangzhou, China',
-    destinationPort: 'Callao Port, Peru',
-    transportRoute: 'Nansha Port, Guangzhou, China to Callao Port, Peru',
-    modeKey: 'sea',
-    modeOfShipment: 'By Sea海路运输',
-    timeOfShipment:
-      'THE FREIGHT FORWARDER INFORMATION IS PROVIDED BY THE BUYER, AND THE LATEST SHIPMENT DATE IS TWO MONTHS AFTER THE COMPLETION OF DELIVERY',
-    partialShipment: 'ALLOWED',
-    transshipment: 'ALLOWED',
-    piValidityDays: 5,
-    paymentPlan: 'full_100',
-    paymentPercent: 100,
-    paymentMethod: 'T/T',
-    paymentDaysText: 'two calendar days',
-  },
-  autoMatchShipping: true,
-  showSeal: true,
-};
-
 export function createBlankPi(): ProformaInvoiceData {
   const now = new Date();
   return {
@@ -104,6 +59,8 @@ export function createBlankPi(): ProformaInvoiceData {
     shipping: {
       originPort: 'Nansha Port, Guangzhou, China',
       destinationPort: '',
+      shippingTerms: 'FOB',
+      transportationInsurance: '',
       transportRoute: 'Nansha Port, Guangzhou, China to Buyer Designated Destination Port',
       modeKey: 'sea',
       modeOfShipment: 'By Sea海路运输',
