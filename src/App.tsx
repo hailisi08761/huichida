@@ -52,8 +52,8 @@ import {
 import { SmartImportResult } from './utils/smartImportParser';
 
 const STORAGE_PI_KEY = 'huichida_pi_draft_v1';
-const STORAGE_COMPANY_KEY = 'huichida_company_v2';
-const LEGACY_COMPANY_KEY = 'yitong_pi_company_v1';
+const STORAGE_COMPANY_KEY = 'huichida_company_v3';
+const LEGACY_COMPANY_KEYS = ['huichida_company_v2', 'yitong_pi_company_v1'];
 
 type ZoomMode = 'fit' | '75' | '100';
 
@@ -107,7 +107,7 @@ export default function App() {
     try {
       const saved =
         localStorage.getItem(STORAGE_COMPANY_KEY) ||
-        localStorage.getItem(LEGACY_COMPANY_KEY);
+        LEGACY_COMPANY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
       if (saved) {
         const parsed = JSON.parse(saved) as { seller?: SellerInfo };
         if (parsed.seller) return parsed.seller;
@@ -1338,7 +1338,7 @@ export default function App() {
                   onChange={(e) => setPiData({ ...piData, showSeal: e.target.checked })}
                   className="rounded border-slate-300 text-red-600 focus:ring-red-600"
                 />
-                加盖湖北易通公司红色公章
+                加盖杭州智寻红色公章
               </label>
 
               <button

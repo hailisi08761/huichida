@@ -4,10 +4,10 @@ interface CompanySealProps {
   className?: string;
 }
 
-const SEAL_ASSET_URL = '/assets/aistudio/image_f7b9f8c3.png';
+const SEAL_ASSET_URL = '/assets/aistudio/image_0300526f.png';
 
 /**
- * Renders the exact official seal image provided by the user (image_f7b9f8c3.png),
+ * Renders the exact official seal image provided by the user (image_0300526f.png),
  * keying out pure white pixels via an offscreen canvas so underlying contract text
  * stays cleanly visible even in exported PDFs.
  */
@@ -66,7 +66,7 @@ export const CompanySeal: React.FC<CompanySealProps> = ({ className = '' }) => {
   return (
     <img
       src={transparentSrc}
-      alt="湖北易通汽车进出口贸易有限公司公章"
+      alt="杭州智寻汽车进出口贸易有限公司公章"
       className={className}
       draggable={false}
       style={{

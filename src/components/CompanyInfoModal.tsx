@@ -48,7 +48,7 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
               卖方公司与开户行信息 (Seller &amp; Bank)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              默认已锁定为湖北易通公司信息与香港智拓达-ACP账户（香港摩根银行）
+              默认已锁定为杭州智寻香港摩根银行收款账户（可随时编辑或恢复默认）
             </p>
           </div>
           <button
