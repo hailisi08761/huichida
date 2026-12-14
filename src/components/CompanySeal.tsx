@@ -2,23 +2,31 @@ import React, { useEffect, useState } from 'react';
 
 interface CompanySealProps {
   className?: string;
+  sealUrl?: string;
+  alt?: string;
 }
 
-const SEAL_ASSET_URL = '/assets/aistudio/image_0300526f.png';
+const DEFAULT_SEAL_URL = '/assets/aistudio/image_0300526f.png';
 
 /**
- * Renders the exact official seal image provided by the user (image_0300526f.png),
+ * Renders the exact official seal image provided by the user,
  * keying out pure white pixels via an offscreen canvas so underlying contract text
- * stays cleanly visible even in exported PDFs.
+ * stays cleanly visible even in exported PDFs (works for both red & purple/blue seals).
  */
-export const CompanySeal: React.FC<CompanySealProps> = ({ className = '' }) => {
-  const [transparentSrc, setTransparentSrc] = useState<string>(SEAL_ASSET_URL);
+export const CompanySeal: React.FC<CompanySealProps> = ({
+  className = '',
+  sealUrl = DEFAULT_SEAL_URL,
+  alt = '公司公章',
+}) => {
+  const [transparentSrc, setTransparentSrc] = useState<string>(sealUrl);
 
   useEffect(() => {
     let cancelled = false;
+    setTransparentSrc(sealUrl);
+
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = SEAL_ASSET_URL;
+    img.src = sealUrl;
 
     img.onload = () => {
       if (cancelled) return;
@@ -37,13 +45,12 @@ export const CompanySeal: React.FC<CompanySealProps> = ({ className = '' }) => {
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
-          // Remove near-white background while preserving exact red seal strokes
-          if (r > 235 && g > 235 && b > 235) {
+          const minChannel = Math.min(r, g, b);
+          // Remove near-white background while preserving colored (red or purple) seal strokes
+          if (minChannel > 235) {
             data[i + 3] = 0;
-          } else if (r > 200 && g > 190 && b > 190) {
-            // Smooth edge anti-aliasing
-            const whiteness = (g + b) / 2;
-            const alpha = Math.max(0, Math.min(255, Math.round((245 - whiteness) * 4.5)));
+          } else if (minChannel > 195) {
+            const alpha = Math.max(0, Math.min(255, Math.round((245 - minChannel) * 5)));
             data[i + 3] = Math.min(data[i + 3], alpha);
           }
         }
@@ -61,12 +68,12 @@ export const CompanySeal: React.FC<CompanySealProps> = ({ className = '' }) => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sealUrl]);
 
   return (
     <img
       src={transparentSrc}
-      alt="杭州智寻汽车进出口贸易有限公司公章"
+      alt={alt}
       className={className}
       draggable={false}
       style={{

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
 import {
+  BookmarkCheck,
   Building2,
   Check,
   ChevronDown,
@@ -10,24 +11,39 @@ import {
   Download,
   FilePlus2,
   Globe,
+  History,
   Plus,
   Printer,
   RotateCcw,
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { CompanyInfoModal } from './components/CompanyInfoModal';
+import { HistoryDrawerModal } from './components/HistoryDrawerModal';
 import { ProformaInvoiceSheet } from './components/ProformaInvoiceSheet';
 import { SalesContractSheet } from './components/SalesContractSheet';
 import { SmartImportModal } from './components/SmartImportModal';
 import {
+  ACCOUNT_PROFILES,
   createBlankPi,
-  DEFAULT_BANK_INFO,
+  DEFAULT_BANKS_BY_ACCOUNT,
   DEFAULT_SELLER_INFO,
   formatPiDate,
   generatePiNumber,
 } from './data/companyDefaults';
+import { auth, googleProvider } from './firebase';
 import {
+  deleteCloudQuotation,
+  deleteLocalQuotation,
+  listCloudQuotations,
+  listLocalQuotations,
+  migrateLocalQuotationsToCloud,
+  saveCloudQuotation,
+  saveLocalQuotation,
+} from './services/quotationHistory';
+import {
+  AccountProfileId,
   BankInfo,
   DocumentType,
   IncotermType,
@@ -35,6 +51,8 @@ import {
   PiLanguage,
   ProductItem,
   ProformaInvoiceData,
+  QuotationDocAction,
+  QuotationRecord,
   SellerInfo,
   ShipmentModeKey,
 } from './types/pi';
@@ -52,8 +70,9 @@ import {
 import { SmartImportResult } from './utils/smartImportParser';
 
 const STORAGE_PI_KEY = 'huichida_pi_draft_v1';
-const STORAGE_COMPANY_KEY = 'huichida_company_v3';
-const LEGACY_COMPANY_KEYS = ['huichida_company_v2', 'yitong_pi_company_v1'];
+const STORAGE_COMPANY_KEY = 'huichida_company_v4';
+const LEGACY_COMPANY_KEYS = ['huichida_company_v3', 'huichida_company_v2', 'yitong_pi_company_v1'];
+const LEGACY_SELLER_NAME = 'Hubei Yitong Automobile Import And Export Trading Co., Ltd.';
 
 type ZoomMode = 'fit' | '75' | '100';
 
@@ -71,6 +90,7 @@ function hydratePiDraft(raw: unknown): ProformaInvoiceData {
     ...baseBlank,
     ...candidate,
     language: candidate.language || 'en',
+    accountId: candidate.accountId === 'zhituoda' ? 'zhituoda' : 'zhixun',
     buyer: {
       ...baseBlank.buyer,
       ...(candidate.buyer || {}),
@@ -110,7 +130,15 @@ export default function App() {
         LEGACY_COMPANY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
       if (saved) {
         const parsed = JSON.parse(saved) as { seller?: SellerInfo };
-        if (parsed.seller) return parsed.seller;
+        if (parsed.seller) {
+          return {
+            ...parsed.seller,
+            name:
+              parsed.seller.name === LEGACY_SELLER_NAME || !parsed.seller.name?.trim()
+                ? DEFAULT_SELLER_INFO.name
+                : parsed.seller.name,
+          };
+        }
       }
     } catch {
       // ignore
@@ -118,22 +146,41 @@ export default function App() {
     return DEFAULT_SELLER_INFO;
   });
 
-  const [bankInfo, setBankInfo] = useState<BankInfo>(() => {
+  const [banksByAccount, setBanksByAccount] = useState<Record<AccountProfileId, BankInfo>>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_COMPANY_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as { bank?: BankInfo };
-        if (parsed.bank) return parsed.bank;
+        const parsed = JSON.parse(saved) as {
+          banksByAccount?: Partial<Record<AccountProfileId, BankInfo>>;
+        };
+        if (parsed.banksByAccount) {
+          return {
+            zhixun: { ...DEFAULT_BANKS_BY_ACCOUNT.zhixun, ...(parsed.banksByAccount.zhixun || {}) },
+            zhituoda: {
+              ...DEFAULT_BANKS_BY_ACCOUNT.zhituoda,
+              ...(parsed.banksByAccount.zhituoda || {}),
+            },
+          };
+        }
       }
     } catch {
       // ignore
     }
-    return DEFAULT_BANK_INFO;
+    return {
+      zhixun: { ...DEFAULT_BANKS_BY_ACCOUNT.zhixun },
+      zhituoda: { ...DEFAULT_BANKS_BY_ACCOUNT.zhituoda },
+    };
   });
+
+  const activeAccountId: AccountProfileId =
+    piData.accountId === 'zhituoda' ? 'zhituoda' : 'zhixun';
+  const activeAccountProfile = ACCOUNT_PROFILES[activeAccountId];
+  const activeBank = banksByAccount[activeAccountId] || DEFAULT_BANKS_BY_ACCOUNT[activeAccountId];
 
   const [activeDoc, setActiveDoc] = useState<DocumentType>('pi');
   const [isCompanyModalOpen, setIsCompanyModalOpen] = useState(false);
   const [isSmartImportOpen, setIsSmartImportOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [showAdvancedTerms, setShowAdvancedTerms] = useState(false);
   const [zoomMode, setZoomMode] = useState<ZoomMode>('fit');
   const [fitScale, setFitScale] = useState(0.78);
@@ -141,10 +188,74 @@ export default function App() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [copiedWords, setCopiedWords] = useState(false);
 
+  // Auth & Quotation History state
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [historyRecords, setHistoryRecords] = useState<QuotationRecord[]>(() =>
+    listLocalQuotations()
+  );
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState(false);
+  const [localPendingCount, setLocalPendingCount] = useState(() => listLocalQuotations().length);
+  const [isSyncingLocal, setIsSyncingLocal] = useState(false);
+
   const previewViewportRef = useRef<HTMLDivElement | null>(null);
   const exportPiRef = useRef<HTMLDivElement | null>(null);
   const exportScPage1Ref = useRef<HTMLDivElement | null>(null);
   const exportScPage2Ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+    let cancelled = false;
+
+    const loadRecords = async () => {
+      if (!authUser) {
+        const locals = listLocalQuotations();
+        if (!cancelled) {
+          setHistoryRecords(locals);
+          setLocalPendingCount(locals.length);
+          setHistoryError(null);
+        }
+        return;
+      }
+
+      setIsHistoryLoading(true);
+      setHistoryError(null);
+      try {
+        const cloudList = await listCloudQuotations(authUser.uid);
+        if (!cancelled) {
+          setHistoryRecords(cloudList);
+          setLocalPendingCount(listLocalQuotations().length);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setHistoryError(
+            err instanceof Error ? `读取云端历史记录失败：${err.message}` : '读取云端历史记录失败'
+          );
+          const locals = listLocalQuotations();
+          setHistoryRecords(locals);
+          setLocalPendingCount(locals.length);
+        }
+      } finally {
+        if (!cancelled) setIsHistoryLoading(false);
+      }
+    };
+
+    void loadRecords();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, authUser]);
 
   useEffect(() => {
     try {
@@ -158,12 +269,12 @@ export default function App() {
     try {
       localStorage.setItem(
         STORAGE_COMPANY_KEY,
-        JSON.stringify({ seller: sellerInfo, bank: bankInfo })
+        JSON.stringify({ seller: sellerInfo, banksByAccount })
       );
     } catch {
       // ignore
     }
-  }, [sellerInfo, bankInfo]);
+  }, [sellerInfo, banksByAccount]);
 
   useEffect(() => {
     const updateScale = () => {
@@ -432,17 +543,20 @@ export default function App() {
 
   const handleCreateBlank = () => {
     const currentLang = piData.language;
+    const currentAccountId = piData.accountId || 'zhixun';
     const blank = createBlankPi();
     const preset = SHIPMENT_MODES[blank.shipping.modeKey];
     setPiData({
       ...blank,
       language: currentLang,
+      accountId: currentAccountId,
       shipping: {
         ...blank.shipping,
         modeOfShipment: preset.modeText[currentLang],
         timeOfShipment: preset.defaultTimeOfShipment[currentLang],
       },
     });
+    setActiveRecordId(null);
     setExportError(null);
   };
 
@@ -519,13 +633,190 @@ export default function App() {
     setExportError(null);
   };
 
+  const recordQuotationHistory = async (
+    docAction: QuotationDocAction,
+    showSavedToast = false
+  ) => {
+    const existingRecord =
+      historyRecords.find((item) => item.id === activeRecordId) || null;
+
+    try {
+      let saved: QuotationRecord;
+      if (authUser) {
+        saved = await saveCloudQuotation({
+          uid: authUser.uid,
+          existingRecord,
+          piData,
+          seller: sellerInfo,
+          bank: activeBank,
+          docAction,
+        });
+      } else {
+        saved = saveLocalQuotation({
+          existingRecord,
+          piData,
+          seller: sellerInfo,
+          bank: activeBank,
+          docAction,
+        });
+        setLocalPendingCount(listLocalQuotations().length);
+      }
+
+      setActiveRecordId(saved.id);
+      setHistoryRecords((prev) =>
+        [saved, ...prev.filter((r) => r.id !== saved.id)].sort(
+          (a, b) => b.updatedAtMs - a.updatedAtMs
+        )
+      );
+      setHistoryError(null);
+
+      if (showSavedToast) {
+        setSaveFeedback(true);
+        setTimeout(() => setSaveFeedback(false), 1800);
+      }
+    } catch (err) {
+      // Fallback safely to local storage so exports never break
+      const fallback = saveLocalQuotation({
+        existingRecord: existingRecord?.storageSource === 'local' ? existingRecord : null,
+        piData,
+        seller: sellerInfo,
+        bank: activeBank,
+        docAction,
+      });
+      setLocalPendingCount(listLocalQuotations().length);
+      setActiveRecordId(fallback.id);
+      setHistoryRecords((prev) =>
+        [fallback, ...prev.filter((r) => r.id !== fallback.id)].sort(
+          (a, b) => b.updatedAtMs - a.updatedAtMs
+        )
+      );
+      setHistoryError(
+        err instanceof Error
+          ? `云端保存失败，已暂存本地：${err.message}`
+          : '云端保存失败，已暂存本地'
+      );
+    }
+  };
+
+  const handleSignInGoogle = async () => {
+    setHistoryError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? `Google 登录失败：${err.message}` : 'Google 登录失败，请重试'
+      );
+    }
+  };
+
+  const handleSignOutGoogle = async () => {
+    setHistoryError(null);
+    try {
+      await signOut(auth);
+      setActiveRecordId(null);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? `退出登录失败：${err.message}` : '退出登录失败'
+      );
+    }
+  };
+
+  const handleSyncLocalToCloud = async () => {
+    if (!authUser || isSyncingLocal) return;
+    setIsSyncingLocal(true);
+    setHistoryError(null);
+    try {
+      await migrateLocalQuotationsToCloud(authUser.uid);
+      const cloudList = await listCloudQuotations(authUser.uid);
+      setHistoryRecords(cloudList);
+      setLocalPendingCount(0);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? `同步本地记录失败：${err.message}` : '同步本地记录失败'
+      );
+    } finally {
+      setIsSyncingLocal(false);
+    }
+  };
+
+  const handleLoadHistoryRecord = (record: QuotationRecord) => {
+    setPiData(
+      hydratePiDraft({
+        language: record.language,
+        accountId: record.accountId,
+        piNumber: record.piNumber,
+        date: record.date,
+        buyer: record.buyer,
+        products: record.products,
+        shipping: record.shipping,
+        autoMatchShipping: record.autoMatchShipping,
+        showSeal: record.showSeal,
+      })
+    );
+    setActiveRecordId(record.id);
+    if (record.lastDocType === 'sc') {
+      setActiveDoc('sc');
+    } else if (record.lastDocType === 'pi') {
+      setActiveDoc('pi');
+    }
+    setExportError(null);
+  };
+
+  const handleDuplicateHistoryRecord = (record: QuotationRecord) => {
+    const now = new Date();
+    setPiData(
+      hydratePiDraft({
+        language: record.language,
+        accountId: record.accountId,
+        piNumber: generatePiNumber(now),
+        date: formatPiDate(now),
+        buyer: record.buyer,
+        products: record.products.map((item, idx) => ({
+          ...item,
+          id: `item-${Date.now()}-${idx}`,
+        })),
+        shipping: record.shipping,
+        autoMatchShipping: record.autoMatchShipping,
+        showSeal: record.showSeal,
+      })
+    );
+    setActiveRecordId(null);
+    setExportError(null);
+  };
+
+  const handleDeleteHistoryRecord = async (record: QuotationRecord) => {
+    setHistoryError(null);
+    try {
+      if (record.storageSource === 'cloud' && authUser) {
+        await deleteCloudQuotation(record.id);
+        setHistoryRecords((prev) => prev.filter((r) => r.id !== record.id));
+      } else {
+        const next = deleteLocalQuotation(record.id);
+        setLocalPendingCount(next.length);
+        setHistoryRecords((prev) => prev.filter((r) => r.id !== record.id));
+      }
+      if (activeRecordId === record.id) {
+        setActiveRecordId(null);
+      }
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? `删除失败：${err.message}` : '删除记录失败，请重试'
+      );
+    }
+  };
+
   const getExportFileBaseName = (docType: DocumentType = activeDoc) => {
-    const rawName = (piData.buyer.name || '').trim() || (sellerInfo.name || '').trim() || '汇驰达';
+    const fallbackCompany =
+      docType === 'sc'
+        ? activeBank.beneficiaryName?.trim() || sellerInfo.name
+        : sellerInfo.name;
+    const rawName = (piData.buyer.name || '').trim() || (fallbackCompany || '').trim() || '汇驰达';
     const sanitized = rawName.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
     return `${sanitized} ${docType.toUpperCase()}`;
   };
 
   const handlePrint = () => {
+    void recordQuotationHistory(activeDoc);
     const prevTitle = document.title;
     document.title = getExportFileBaseName(activeDoc);
     window.print();
@@ -608,6 +899,7 @@ export default function App() {
 
     try {
       await renderElementListToPdf(nodes, getExportFileBaseName(docType));
+      await recordQuotationHistory(docType);
     } catch (err) {
       setExportError(
         err instanceof Error ? `PDF 导出失败：${err.message}` : 'PDF 导出失败，请重试或使用打印导出。'
@@ -631,6 +923,7 @@ export default function App() {
     try {
       await renderElementListToPdf(piNodes, getExportFileBaseName('pi'));
       await renderElementListToPdf(scNodes, getExportFileBaseName('sc'));
+      await recordQuotationHistory('both');
     } catch (err) {
       setExportError(
         err instanceof Error ? `PDF 导出失败：${err.message}` : 'PDF 导出失败，请重试或使用打印导出。'
@@ -674,6 +967,13 @@ export default function App() {
             className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             一键匹配导入
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsHistoryOpen(true)}
+            className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {historyRecords.length > 0 ? `历史记录 (${historyRecords.length})` : '历史记录'}
           </button>
           <button
             type="button"
@@ -731,6 +1031,15 @@ export default function App() {
             >
               <Sparkles className="w-3.5 h-3.5" />
               匹配导入
+            </button>
+            <span className="text-slate-300">/</span>
+            <button
+              type="button"
+              onClick={() => setIsHistoryOpen(true)}
+              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 hover:text-slate-900"
+            >
+              <History className="w-3.5 h-3.5" />
+              历史({historyRecords.length})
             </button>
             <span className="text-slate-300">/</span>
             <button
@@ -1329,6 +1638,42 @@ export default function App() {
               )}
             </div>
 
+            {/* Receiving Account & Matching Seal Switcher */}
+            <div className="pt-2 border-t border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-700">
+                  收款账户与对应公章 (Bank &amp; Seal)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsCompanyModalOpen(true)}
+                  className="text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                >
+                  编辑账户详情
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-md">
+                {(['zhixun', 'zhituoda'] as AccountProfileId[]).map((id) => {
+                  const prof = ACCOUNT_PROFILES[id];
+                  const active = activeAccountId === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPiData((prev) => ({ ...prev, accountId: id }))}
+                      className={`py-2 px-2.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                        active
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {prof.displayLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Seal Toggle + Expandable Terms */}
             <div className="flex items-center justify-between pt-2 border-t border-slate-200">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
@@ -1336,9 +1681,9 @@ export default function App() {
                   type="checkbox"
                   checked={piData.showSeal}
                   onChange={(e) => setPiData({ ...piData, showSeal: e.target.checked })}
-                  className="rounded border-slate-300 text-red-600 focus:ring-red-600"
+                  className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
                 />
-                加盖杭州智寻红色公章
+                {activeAccountProfile.sealCheckboxLabel}
               </label>
 
               <button
@@ -1506,6 +1851,25 @@ export default function App() {
                 <Download className="w-3.5 h-3.5" />
                 一键导出 PI + SC
               </button>
+
+              <button
+                type="button"
+                onClick={() => void recordQuotationHistory('draft', true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                title="将当前报价内容保存至历史记录"
+              >
+                {saveFeedback ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-700">已保存记录</span>
+                  </>
+                ) : (
+                  <>
+                    <BookmarkCheck className="w-3.5 h-3.5" />
+                    <span>保存记录</span>
+                  </>
+                )}
+              </button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -1517,6 +1881,8 @@ export default function App() {
                       ? 'Français'
                       : 'Español'}
                 </span>
+                <span aria-hidden="true">·</span>
+                <span>{activeAccountProfile.shortName}</span>
                 <span aria-hidden="true">·</span>
                 <span>{piData.showSeal ? '已盖章' : '未盖章'}</span>
               </div>
@@ -1566,14 +1932,14 @@ export default function App() {
                   <ProformaInvoiceSheet
                     data={piData}
                     seller={sellerInfo}
-                    bank={bankInfo}
+                    bank={activeBank}
                   />
                 </div>
               ) : (
                 <SalesContractSheet
                   data={piData}
                   seller={sellerInfo}
-                  bank={bankInfo}
+                  bank={activeBank}
                 />
               )}
             </div>
@@ -1598,14 +1964,14 @@ export default function App() {
           sheetRef={exportPiRef}
           data={piData}
           seller={sellerInfo}
-          bank={bankInfo}
+          bank={activeBank}
         />
         <SalesContractSheet
           page1Ref={exportScPage1Ref}
           page2Ref={exportScPage2Ref}
           data={piData}
           seller={sellerInfo}
-          bank={bankInfo}
+          bank={activeBank}
         />
       </div>
 
@@ -1615,10 +1981,12 @@ export default function App() {
           isOpen={isCompanyModalOpen}
           onClose={() => setIsCompanyModalOpen(false)}
           seller={sellerInfo}
-          bank={bankInfo}
-          onSave={(newSeller, newBank) => {
+          banksByAccount={banksByAccount}
+          activeAccountId={activeAccountId}
+          onSave={(newSeller, newBanks, selectedAccountId) => {
             setSellerInfo(newSeller);
-            setBankInfo(newBank);
+            setBanksByAccount(newBanks);
+            setPiData((prev) => ({ ...prev, accountId: selectedAccountId }));
           }}
         />
       )}
@@ -1629,6 +1997,28 @@ export default function App() {
           isOpen={isSmartImportOpen}
           onClose={() => setIsSmartImportOpen(false)}
           onApply={handleApplySmartImport}
+        />
+      )}
+
+      {/* Quotation History Modal */}
+      {isHistoryOpen && (
+        <HistoryDrawerModal
+          isOpen={isHistoryOpen}
+          onClose={() => setIsHistoryOpen(false)}
+          records={historyRecords}
+          activeRecordId={activeRecordId}
+          isLoading={isHistoryLoading}
+          errorMessage={historyError}
+          user={authUser}
+          localPendingCount={localPendingCount}
+          isSyncingLocal={isSyncingLocal}
+          onSignIn={handleSignInGoogle}
+          onSignOut={handleSignOutGoogle}
+          onSyncLocalToCloud={handleSyncLocalToCloud}
+          onSaveCurrentNow={() => recordQuotationHistory('draft', true)}
+          onLoadRecord={handleLoadHistoryRecord}
+          onDuplicateRecord={handleDuplicateHistoryRecord}
+          onDeleteRecord={handleDeleteHistoryRecord}
         />
       )}
     </div>

@@ -1,0 +1,212 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidBuyer(buyer) {
+      return buyer is map
+        && buyer.keys().hasAll(['name', 'address', 'tel'])
+        && buyer.keys().hasOnly(['name', 'address', 'tel'])
+        && buyer.name is string && buyer.name.size() <= 200
+        && buyer.address is string && buyer.address.size() <= 600
+        && buyer.tel is string && buyer.tel.size() <= 80;
+    }
+
+    function isValidFirstProduct(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'model', 'description', 'quantity', 'unitPrice'])
+        && item.keys().hasOnly(['id', 'model', 'description', 'quantity', 'unitPrice'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 100
+        && item.model is string && item.model.size() <= 160
+        && item.description is string && item.description.size() <= 600
+        && item.quantity is number && item.quantity >= 0 && item.quantity <= 100000
+        && item.unitPrice is number && item.unitPrice >= 0 && item.unitPrice <= 100000000;
+    }
+
+    function isValidShipping(shipping) {
+      return shipping is map
+        && shipping.keys().hasAll([
+          'originPort',
+          'destinationPort',
+          'shippingTerms',
+          'transportationInsurance',
+          'transportRoute',
+          'modeKey',
+          'modeOfShipment',
+          'timeOfShipment',
+          'partialShipment',
+          'transshipment',
+          'piValidityDays',
+          'paymentPlan',
+          'paymentPercent',
+          'paymentMethod',
+          'paymentDaysText'
+        ])
+        && shipping.keys().hasOnly([
+          'originPort',
+          'destinationPort',
+          'shippingTerms',
+          'transportationInsurance',
+          'transportRoute',
+          'modeKey',
+          'modeOfShipment',
+          'timeOfShipment',
+          'partialShipment',
+          'transshipment',
+          'piValidityDays',
+          'paymentPlan',
+          'paymentPercent',
+          'paymentMethod',
+          'paymentDaysText'
+        ])
+        && shipping.originPort is string && shipping.originPort.size() <= 200
+        && shipping.destinationPort is string && shipping.destinationPort.size() <= 200
+        && shipping.shippingTerms in ['FOB', 'CIF', 'CFR', 'EXW', 'DAP']
+        && shipping.transportationInsurance is string && shipping.transportationInsurance.size() <= 300
+        && shipping.transportRoute is string && shipping.transportRoute.size() <= 400
+        && shipping.modeKey in ['sea', 'land', 'rail', 'air', 'multimodal']
+        && shipping.modeOfShipment is string && shipping.modeOfShipment.size() <= 200
+        && shipping.timeOfShipment is string && shipping.timeOfShipment.size() <= 600
+        && shipping.partialShipment in ['ALLOWED', 'NOT ALLOWED']
+        && shipping.transshipment in ['ALLOWED', 'NOT ALLOWED']
+        && shipping.piValidityDays is number && shipping.piValidityDays >= 1 && shipping.piValidityDays <= 365
+        && shipping.paymentPlan in ['full_100', 'deposit_30_70', 'custom_split']
+        && shipping.paymentPercent is number && shipping.paymentPercent >= 1 && shipping.paymentPercent <= 100
+        && shipping.paymentMethod is string && shipping.paymentMethod.size() <= 80
+        && shipping.paymentDaysText is string && shipping.paymentDaysText.size() <= 120;
+    }
+
+    function isValidQuotation(data) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'piNumber',
+          'date',
+          'language',
+          'accountId',
+          'buyer',
+          'products',
+          'shipping',
+          'autoMatchShipping',
+          'showSeal',
+          'totalAmount',
+          'totalQuantity',
+          'exportedDocs',
+          'lastDocType',
+          'sellerName',
+          'bankAccountNumber',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'piNumber',
+          'date',
+          'language',
+          'accountId',
+          'buyer',
+          'products',
+          'shipping',
+          'autoMatchShipping',
+          'showSeal',
+          'totalAmount',
+          'totalQuantity',
+          'exportedDocs',
+          'lastDocType',
+          'sellerName',
+          'bankAccountNumber',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.piNumber is string && data.piNumber.size() >= 1 && data.piNumber.size() <= 80
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 40
+        && data.language in ['en', 'fr', 'es']
+        && data.accountId in ['zhixun', 'zhituoda']
+        && isValidBuyer(data.buyer)
+        && data.products is list && data.products.size() >= 1 && data.products.size() <= 20
+        && isValidFirstProduct(data.products[0])
+        && isValidShipping(data.shipping)
+        && data.autoMatchShipping is bool
+        && data.showSeal is bool
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000000
+        && data.totalQuantity is number && data.totalQuantity >= 0 && data.totalQuantity <= 1000000
+        && data.exportedDocs is list && data.exportedDocs.size() <= 2 && data.exportedDocs.hasOnly(['pi', 'sc'])
+        && data.lastDocType in ['pi', 'sc', 'both', 'draft']
+        && data.sellerName is string && data.sellerName.size() <= 200
+        && data.bankAccountNumber is string && data.bankAccountNumber.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isVerifiedUser()
+        && isValidId(quotationId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(quotationId)
+        && isValidQuotation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(quotationId)
+        && isValidQuotation(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'piNumber',
+          'date',
+          'language',
+          'accountId',
+          'buyer',
+          'products',
+          'shipping',
+          'autoMatchShipping',
+          'showSeal',
+          'totalAmount',
+          'totalQuantity',
+          'exportedDocs',
+          'lastDocType',
+          'sellerName',
+          'bankAccountNumber',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(quotationId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

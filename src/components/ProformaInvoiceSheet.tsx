@@ -1,4 +1,5 @@
 import React from 'react';
+import { ACCOUNT_PROFILES } from '../data/companyDefaults';
 import { BankInfo, ProformaInvoiceData, SellerInfo } from '../types/pi';
 import {
   calculateSplitAmounts,
@@ -24,6 +25,7 @@ export const ProformaInvoiceSheet: React.FC<ProformaInvoiceSheetProps> = ({
 }) => {
   const lang = data.language || 'en';
   const copy = PI_TRANSLATIONS[lang];
+  const accountProfile = ACCOUNT_PROFILES[data.accountId || 'zhixun'];
 
   const totalAmount = data.products.reduce((sum, item) => {
     const qty = Number(item.quantity) || 0;
@@ -551,7 +553,7 @@ export const ProformaInvoiceSheet: React.FC<ProformaInvoiceSheetProps> = ({
           </tbody>
         </table>
 
-        {/* Exact Official Red Seal Image (image_f7b9f8c3.png) */}
+        {/* Official Seal matching selected account */}
         {data.showSeal && (
           <div
             style={{
@@ -563,7 +565,11 @@ export const ProformaInvoiceSheet: React.FC<ProformaInvoiceSheetProps> = ({
               pointerEvents: 'none',
             }}
           >
-            <CompanySeal className="w-full h-full" />
+            <CompanySeal
+              className="w-full h-full"
+              sealUrl={accountProfile.sealUrl}
+              alt={accountProfile.sealAlt}
+            />
           </div>
         )}
       </div>

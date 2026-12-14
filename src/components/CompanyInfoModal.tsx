@@ -1,36 +1,65 @@
 import React, { useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
-import { BankInfo, SellerInfo } from '../types/pi';
-import { DEFAULT_BANK_INFO, DEFAULT_SELLER_INFO } from '../data/companyDefaults';
+import { AccountProfileId, BankInfo, SellerInfo } from '../types/pi';
+import {
+  ACCOUNT_PROFILES,
+  DEFAULT_BANKS_BY_ACCOUNT,
+  DEFAULT_SELLER_INFO,
+} from '../data/companyDefaults';
 
 interface CompanyInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
   seller: SellerInfo;
-  bank: BankInfo;
-  onSave: (seller: SellerInfo, bank: BankInfo) => void;
+  banksByAccount: Record<AccountProfileId, BankInfo>;
+  activeAccountId: AccountProfileId;
+  onSave: (
+    seller: SellerInfo,
+    banks: Record<AccountProfileId, BankInfo>,
+    selectedAccountId: AccountProfileId
+  ) => void;
 }
 
 export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
   isOpen,
   onClose,
   seller,
-  bank,
+  banksByAccount,
+  activeAccountId,
   onSave,
 }) => {
   const [draftSeller, setDraftSeller] = useState<SellerInfo>(seller);
-  const [draftBank, setDraftBank] = useState<BankInfo>(bank);
+  const [draftBanks, setDraftBanks] = useState<Record<AccountProfileId, BankInfo>>({
+    zhixun: { ...banksByAccount.zhixun },
+    zhituoda: { ...banksByAccount.zhituoda },
+  });
+  const [editingAccountId, setEditingAccountId] = useState<AccountProfileId>(activeAccountId);
 
   if (!isOpen) return null;
 
+  const currentBank = draftBanks[editingAccountId];
+
+  const updateCurrentBank = (patch: Partial<BankInfo>) => {
+    setDraftBanks((prev) => ({
+      ...prev,
+      [editingAccountId]: {
+        ...prev[editingAccountId],
+        ...patch,
+      },
+    }));
+  };
+
   const handleRestoreDefaults = () => {
     setDraftSeller(DEFAULT_SELLER_INFO);
-    setDraftBank(DEFAULT_BANK_INFO);
+    setDraftBanks({
+      zhixun: { ...DEFAULT_BANKS_BY_ACCOUNT.zhixun },
+      zhituoda: { ...DEFAULT_BANKS_BY_ACCOUNT.zhituoda },
+    });
   };
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(draftSeller, draftBank);
+    onSave(draftSeller, draftBanks, editingAccountId);
     onClose();
   };
 
@@ -45,10 +74,10 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
             <h2 id="company-modal-title" className="text-base font-semibold text-slate-900">
-              卖方公司与开户行信息 (Seller &amp; Bank)
+              卖方公司与收款账户信息 (Seller &amp; Bank)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              默认已锁定为杭州智寻香港摩根银行收款账户（可随时编辑或恢复默认）
+              已内置「杭州智寻」与「香港智拓达」两套收款账户与对应公章，可按需切换或修改
             </p>
           </div>
           <button
@@ -115,11 +144,34 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
 
           <hr className="border-slate-200" />
 
-          {/* Bank Section */}
+          {/* Bank Section with Dual-Account Switcher */}
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold text-slate-500 tracking-wide">
-              开户行信息 (Bank Account)
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-slate-500 tracking-wide">
+                开户行信息 (Bank Account)
+              </h3>
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md">
+                {(['zhixun', 'zhituoda'] as AccountProfileId[]).map((id) => {
+                  const prof = ACCOUNT_PROFILES[id];
+                  const active = editingAccountId === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setEditingAccountId(id)}
+                      className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {prof.displayLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="md:col-span-2">
                 <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -127,10 +179,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={draftBank.beneficiaryName}
-                  onChange={(e) =>
-                    setDraftBank({ ...draftBank, beneficiaryName: e.target.value })
-                  }
+                  value={currentBank.beneficiaryName}
+                  onChange={(e) => updateCurrentBank({ beneficiaryName: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
               </div>
@@ -140,9 +190,9 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={draftBank.beneficiaryAccountNumber}
+                  value={currentBank.beneficiaryAccountNumber}
                   onChange={(e) =>
-                    setDraftBank({ ...draftBank, beneficiaryAccountNumber: e.target.value })
+                    updateCurrentBank({ beneficiaryAccountNumber: e.target.value })
                   }
                   className="w-full px-3 py-2 text-sm font-mono-tabular border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
@@ -153,8 +203,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={draftBank.swiftCode}
-                  onChange={(e) => setDraftBank({ ...draftBank, swiftCode: e.target.value })}
+                  value={currentBank.swiftCode}
+                  onChange={(e) => updateCurrentBank({ swiftCode: e.target.value })}
                   className="w-full px-3 py-2 text-sm font-mono-tabular border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
               </div>
@@ -164,10 +214,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={draftBank.countryRegion}
-                  onChange={(e) =>
-                    setDraftBank({ ...draftBank, countryRegion: e.target.value })
-                  }
+                  value={currentBank.countryRegion}
+                  onChange={(e) => updateCurrentBank({ countryRegion: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
               </div>
@@ -178,8 +226,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                   </label>
                   <input
                     type="text"
-                    value={draftBank.bankCode}
-                    onChange={(e) => setDraftBank({ ...draftBank, bankCode: e.target.value })}
+                    value={currentBank.bankCode}
+                    onChange={(e) => updateCurrentBank({ bankCode: e.target.value })}
                     className="w-full px-3 py-2 text-sm font-mono-tabular border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                   />
                 </div>
@@ -189,8 +237,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                   </label>
                   <input
                     type="text"
-                    value={draftBank.branchCode}
-                    onChange={(e) => setDraftBank({ ...draftBank, branchCode: e.target.value })}
+                    value={currentBank.branchCode}
+                    onChange={(e) => updateCurrentBank({ branchCode: e.target.value })}
                     className="w-full px-3 py-2 text-sm font-mono-tabular border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                   />
                 </div>
@@ -201,10 +249,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={draftBank.beneficiaryAddress}
-                  onChange={(e) =>
-                    setDraftBank({ ...draftBank, beneficiaryAddress: e.target.value })
-                  }
+                  value={currentBank.beneficiaryAddress}
+                  onChange={(e) => updateCurrentBank({ beneficiaryAddress: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
               </div>
@@ -214,10 +260,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={draftBank.beneficiaryBank}
-                  onChange={(e) =>
-                    setDraftBank({ ...draftBank, beneficiaryBank: e.target.value })
-                  }
+                  value={currentBank.beneficiaryBank}
+                  onChange={(e) => updateCurrentBank({ beneficiaryBank: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
               </div>
@@ -227,9 +271,9 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={draftBank.beneficiaryBankAddress}
+                  value={currentBank.beneficiaryBankAddress}
                   onChange={(e) =>
-                    setDraftBank({ ...draftBank, beneficiaryBankAddress: e.target.value })
+                    updateCurrentBank({ beneficiaryBankAddress: e.target.value })
                   }
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
@@ -239,11 +283,9 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                   Attention（收款及中转行备注，留空则不在单据中显示）
                 </label>
                 <textarea
-                  rows={3}
-                  value={draftBank.attention || ''}
-                  onChange={(e) =>
-                    setDraftBank({ ...draftBank, attention: e.target.value })
-                  }
+                  rows={2}
+                  value={currentBank.attention || ''}
+                  onChange={(e) => updateCurrentBank({ attention: e.target.value })}
                   className="w-full px-3 py-2 text-xs leading-relaxed border border-slate-200 rounded-md focus:outline-none focus:border-slate-900"
                 />
               </div>
@@ -271,7 +313,7 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                 type="submit"
                 className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               >
-                保存公司信息
+                保存并使用当前账户
               </button>
             </div>
           </div>

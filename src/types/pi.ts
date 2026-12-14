@@ -2,6 +2,8 @@ export type PiLanguage = 'en' | 'fr' | 'es';
 
 export type DocumentType = 'pi' | 'sc';
 
+export type AccountProfileId = 'zhixun' | 'zhituoda';
+
 export type PaymentPlanType = 'full_100' | 'deposit_30_70' | 'custom_split';
 
 export type IncotermType = 'FOB' | 'CIF' | 'CFR' | 'EXW' | 'DAP';
@@ -62,6 +64,7 @@ export interface ShippingTerms {
 
 export interface ProformaInvoiceData {
   language: PiLanguage;
+  accountId: AccountProfileId;
   piNumber: string;
   date: string;
   buyer: BuyerInfo;
@@ -69,4 +72,29 @@ export interface ProformaInvoiceData {
   shipping: ShippingTerms;
   autoMatchShipping: boolean;
   showSeal: boolean;
+}
+
+export type QuotationDocAction = 'pi' | 'sc' | 'both' | 'draft';
+
+export interface QuotationRecord {
+  id: string;
+  ownerId: string;
+  piNumber: string;
+  date: string;
+  language: PiLanguage;
+  accountId: AccountProfileId;
+  buyer: BuyerInfo;
+  products: ProductItem[];
+  shipping: ShippingTerms;
+  autoMatchShipping: boolean;
+  showSeal: boolean;
+  totalAmount: number;
+  totalQuantity: number;
+  exportedDocs: ('pi' | 'sc')[];
+  lastDocType: QuotationDocAction;
+  sellerName: string;
+  bankAccountNumber: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+  storageSource: 'cloud' | 'local';
 }

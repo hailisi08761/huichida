@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "QuotationRecord": {
+      "title": "QuotationRecord",
+      "description": "Saved Proforma Invoice and Sales Contract quotation snapshot owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID of the record owner."
+        },
+        "piNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Proforma Invoice / Sales Contract number."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Formatted quotation date."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "fr", "es"],
+          "description": "Document language code."
+        },
+        "accountId": {
+          "type": "string",
+          "enum": ["zhixun", "zhituoda"],
+          "description": "Selected receiving bank account and seal profile."
+        },
+        "buyer": {
+          "type": "object",
+          "description": "Buyer contact snapshot containing name, address, and tel."
+        },
+        "products": {
+          "type": "array",
+          "description": "Bounded list (1-20 items) of quoted vehicles/products."
+        },
+        "shipping": {
+          "type": "object",
+          "description": "Ports, incoterms, shipping mode, and payment plan settings."
+        },
+        "autoMatchShipping": {
+          "type": "boolean",
+          "description": "Whether transport route auto-matches destination."
+        },
+        "showSeal": {
+          "type": "boolean",
+          "description": "Whether official company seal is stamped on PDF."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Calculated USD total across all quoted products."
+        },
+        "totalQuantity": {
+          "type": "number",
+          "description": "Total quoted unit quantity."
+        },
+        "exportedDocs": {
+          "type": "array",
+          "description": "List of exported document types (pi, sc)."
+        },
+        "lastDocType": {
+          "type": "string",
+          "enum": ["pi", "sc", "both", "draft"],
+          "description": "Latest saved or exported document action."
+        },
+        "sellerName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Seller company name at time of quote."
+        },
+        "bankAccountNumber": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Beneficiary account number at time of quote."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "piNumber",
+        "date",
+        "language",
+        "accountId",
+        "buyer",
+        "products",
+        "shipping",
+        "autoMatchShipping",
+        "showSeal",
+        "totalAmount",
+        "totalQuantity",
+        "exportedDocs",
+        "lastDocType",
+        "sellerName",
+        "bankAccountNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/quotations/{quotationId}": {
+      "schema": {
+        "$ref": "#/entities/QuotationRecord"
+      },
+      "description": "User-owned quotation history records for PI and SC exports."
+    }
+  }
+}

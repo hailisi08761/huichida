@@ -1,4 +1,5 @@
 import React from 'react';
+import { ACCOUNT_PROFILES } from '../data/companyDefaults';
 import { BankInfo, ProformaInvoiceData, SellerInfo } from '../types/pi';
 import {
   calculateSplitAmounts,
@@ -38,6 +39,7 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
   const lang = data.language || 'en';
   const sc = SC_TRANSLATIONS[lang];
   const piCopy = PI_TRANSLATIONS[lang];
+  const accountProfile = ACCOUNT_PROFILES[data.accountId || 'zhixun'];
 
   const totalAmount = data.products.reduce((sum, item) => {
     const qty = Number(item.quantity) || 0;
@@ -84,6 +86,7 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
     data.shipping.transshipment === 'ALLOWED' ? sc.allowedText : sc.notAllowedText;
 
   const incoterm = data.shipping.shippingTerms || 'FOB';
+  const scCompanyName = bank.beneficiaryName?.trim() || seller.name;
 
   return (
     <div className="flex flex-col gap-6 items-center">
@@ -93,7 +96,7 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
         className="print-only-sheet sc-print-page pi-document-font bg-[#ffffff] text-[#000000] select-text shadow-[0_6px_28px_rgba(15,23,42,0.12)] print:shadow-none"
         style={A4_PAGE_STYLE}
       >
-        {/* Top Seller Company Banner */}
+        {/* Top Seller Company Banner (synced with receiving account) */}
         <h1
           style={{
             textAlign: 'center',
@@ -103,7 +106,7 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
             color: '#000000',
           }}
         >
-          {seller.name}
+          {scCompanyName}
         </h1>
 
         {/* Contract Title */}
@@ -176,7 +179,7 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
                     {sc.sellerLabel}
                   </td>
                   <td style={{ paddingBottom: '8px', verticalAlign: 'top', wordBreak: 'break-word' }}>
-                    {seller.name}
+                    {scCompanyName}
                   </td>
                 </tr>
                 <tr>
@@ -770,7 +773,11 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
                 pointerEvents: 'none',
               }}
             >
-              <CompanySeal className="w-full h-full" />
+              <CompanySeal
+                className="w-full h-full"
+                sealUrl={accountProfile.sealUrl}
+                alt={accountProfile.sealAlt}
+              />
             </div>
           )}
         </div>
