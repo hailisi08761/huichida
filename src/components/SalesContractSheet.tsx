@@ -39,7 +39,7 @@ export const SalesContractSheet: React.FC<SalesContractSheetProps> = ({
   const lang = data.language || 'en';
   const sc = SC_TRANSLATIONS[lang];
   const piCopy = PI_TRANSLATIONS[lang];
-  const accountProfile = ACCOUNT_PROFILES[data.accountId || 'zhixun'];
+  const accountProfile = ACCOUNT_PROFILES[data.accountId || 'zhixun'] || ACCOUNT_PROFILES.zhixun;
 
   const totalAmount = data.products.reduce((sum, item) => {
     const qty = Number(item.quantity) || 0;

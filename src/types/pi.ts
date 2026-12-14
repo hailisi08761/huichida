@@ -2,7 +2,7 @@ export type PiLanguage = 'en' | 'fr' | 'es';
 
 export type DocumentType = 'pi' | 'sc';
 
-export type AccountProfileId = 'zhixun' | 'zhituoda';
+export type AccountProfileId = 'zhixun' | 'zhituoda' | 'yitong';
 
 export type PaymentPlanType = 'full_100' | 'deposit_30_70' | 'custom_split';
 

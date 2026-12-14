@@ -147,7 +147,7 @@ service cloud.firestore {
         && data.piNumber is string && data.piNumber.size() >= 1 && data.piNumber.size() <= 80
         && data.date is string && data.date.size() >= 1 && data.date.size() <= 40
         && data.language in ['en', 'fr', 'es']
-        && data.accountId in ['zhixun', 'zhituoda']
+        && data.accountId in ['zhixun', 'zhituoda', 'yitong']
         && isValidBuyer(data.buyer)
         && data.products is list && data.products.size() >= 1 && data.products.size() <= 20
         && isValidFirstProduct(data.products[0])

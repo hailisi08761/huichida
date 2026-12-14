@@ -31,7 +31,7 @@
         },
         "accountId": {
           "type": "string",
-          "enum": ["zhixun", "zhituoda"],
+          "enum": ["zhixun", "zhituoda", "yitong"],
           "description": "Selected receiving bank account and seal profile."
         },
         "buyer": {

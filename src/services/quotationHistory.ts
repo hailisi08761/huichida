@@ -51,7 +51,7 @@ function sanitizeId(raw: string): string {
 }
 
 const VALID_LANGS: PiLanguage[] = ['en', 'fr', 'es'];
-const VALID_ACCOUNTS: AccountProfileId[] = ['zhixun', 'zhituoda'];
+const VALID_ACCOUNTS: AccountProfileId[] = ['zhixun', 'zhituoda', 'yitong'];
 const VALID_INCOTERMS: IncotermType[] = ['FOB', 'CIF', 'CFR', 'EXW', 'DAP'];
 const VALID_MODES: ShipmentModeKey[] = ['sea', 'land', 'rail', 'air', 'multimodal'];
 const VALID_PLANS: PaymentPlanType[] = ['full_100', 'deposit_30_70', 'custom_split'];

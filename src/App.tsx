@@ -25,6 +25,7 @@ import { ProformaInvoiceSheet } from './components/ProformaInvoiceSheet';
 import { SalesContractSheet } from './components/SalesContractSheet';
 import { SmartImportModal } from './components/SmartImportModal';
 import {
+  ACCOUNT_ORDER,
   ACCOUNT_PROFILES,
   createBlankPi,
   DEFAULT_BANKS_BY_ACCOUNT,
@@ -82,6 +83,11 @@ const LANGUAGE_OPTIONS: { id: PiLanguage; label: string; short: string }[] = [
   { id: 'es', label: '西班牙语版 Español', short: 'ES' },
 ];
 
+function normalizeAccountId(value: unknown): AccountProfileId {
+  if (value === 'zhituoda' || value === 'yitong') return value;
+  return 'zhixun';
+}
+
 function hydratePiDraft(raw: unknown): ProformaInvoiceData {
   const baseBlank = createBlankPi();
   if (!raw || typeof raw !== 'object') return baseBlank;
@@ -90,7 +96,7 @@ function hydratePiDraft(raw: unknown): ProformaInvoiceData {
     ...baseBlank,
     ...candidate,
     language: candidate.language || 'en',
-    accountId: candidate.accountId === 'zhituoda' ? 'zhituoda' : 'zhixun',
+    accountId: normalizeAccountId(candidate.accountId),
     buyer: {
       ...baseBlank.buyer,
       ...(candidate.buyer || {}),
@@ -155,10 +161,17 @@ export default function App() {
         };
         if (parsed.banksByAccount) {
           return {
-            zhixun: { ...DEFAULT_BANKS_BY_ACCOUNT.zhixun, ...(parsed.banksByAccount.zhixun || {}) },
+            zhixun: {
+              ...DEFAULT_BANKS_BY_ACCOUNT.zhixun,
+              ...(parsed.banksByAccount.zhixun || {}),
+            },
             zhituoda: {
               ...DEFAULT_BANKS_BY_ACCOUNT.zhituoda,
               ...(parsed.banksByAccount.zhituoda || {}),
+            },
+            yitong: {
+              ...DEFAULT_BANKS_BY_ACCOUNT.yitong,
+              ...(parsed.banksByAccount.yitong || {}),
             },
           };
         }
@@ -169,11 +182,11 @@ export default function App() {
     return {
       zhixun: { ...DEFAULT_BANKS_BY_ACCOUNT.zhixun },
       zhituoda: { ...DEFAULT_BANKS_BY_ACCOUNT.zhituoda },
+      yitong: { ...DEFAULT_BANKS_BY_ACCOUNT.yitong },
     };
   });
 
-  const activeAccountId: AccountProfileId =
-    piData.accountId === 'zhituoda' ? 'zhituoda' : 'zhixun';
+  const activeAccountId: AccountProfileId = normalizeAccountId(piData.accountId);
   const activeAccountProfile = ACCOUNT_PROFILES[activeAccountId];
   const activeBank = banksByAccount[activeAccountId] || DEFAULT_BANKS_BY_ACCOUNT[activeAccountId];
 
@@ -1639,38 +1652,47 @@ export default function App() {
             </div>
 
             {/* Receiving Account & Matching Seal Switcher */}
-            <div className="pt-2 border-t border-slate-200 space-y-2.5">
-              <div className="flex items-center justify-between">
+            <div className="pt-2 border-t border-slate-200 space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <label className="block text-xs font-semibold text-slate-700">
                   收款账户与对应公章 (Bank &amp; Seal)
                 </label>
                 <button
                   type="button"
                   onClick={() => setIsCompanyModalOpen(true)}
-                  className="text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                  className="text-[11px] font-medium text-slate-500 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   编辑账户详情
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-md">
-                {(['zhixun', 'zhituoda'] as AccountProfileId[]).map((id) => {
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-md">
+                {ACCOUNT_ORDER.map((id) => {
                   const prof = ACCOUNT_PROFILES[id];
                   const active = activeAccountId === id;
                   return (
                     <button
                       key={id}
                       type="button"
+                      title={prof.displayLabel}
                       onClick={() => setPiData((prev) => ({ ...prev, accountId: id }))}
-                      className={`py-2 px-2.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`py-2 px-2 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {prof.displayLabel}
+                      {prof.shortName}
                     </button>
                   );
                 })}
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 px-0.5">
+                <span className="truncate" title={activeBank.beneficiaryName}>
+                  {activeBank.beneficiaryName}
+                </span>
+                <span className="font-mono-tabular shrink-0 text-slate-600">
+                  {activeBank.beneficiaryAccountNumber}
+                </span>
               </div>
             </div>
 

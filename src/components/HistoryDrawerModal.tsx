@@ -279,6 +279,7 @@ export const HistoryDrawerModal: React.FC<HistoryDrawerModalProps> = ({
                   { id: 'all', label: '全部账户' },
                   { id: 'zhixun', label: '杭州智寻' },
                   { id: 'zhituoda', label: '香港智拓达' },
+                  { id: 'yitong', label: '湖北易通' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -340,7 +341,8 @@ export const HistoryDrawerModal: React.FC<HistoryDrawerModalProps> = ({
             <div className="divide-y divide-slate-200 border border-slate-200 rounded-md">
               {filteredRecords.map((rec) => {
                 const isCurrent = rec.id === activeRecordId;
-                const accountProfile = ACCOUNT_PROFILES[rec.accountId || 'zhixun'];
+                const accountProfile =
+                  ACCOUNT_PROFILES[rec.accountId || 'zhixun'] || ACCOUNT_PROFILES.zhixun;
                 const firstProduct = rec.products[0];
                 const productSummary =
                   rec.products.length > 1

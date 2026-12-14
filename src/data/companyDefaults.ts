@@ -18,6 +18,8 @@ export interface AccountProfile {
   bank: BankInfo;
 }
 
+export const ACCOUNT_ORDER: AccountProfileId[] = ['zhixun', 'zhituoda', 'yitong'];
+
 export const ACCOUNT_PROFILES: Record<AccountProfileId, AccountProfile> = {
   zhixun: {
     id: 'zhixun',
@@ -63,6 +65,27 @@ export const ACCOUNT_PROFILES: Record<AccountProfileId, AccountProfile> = {
       attention: '',
     },
   },
+  yitong: {
+    id: 'yitong',
+    shortName: '湖北易通',
+    displayLabel: '湖北易通 (3996000879031)',
+    sealUrl: '/assets/aistudio/image_f7b9f8c3.png',
+    sealAlt: '湖北易通汽车进出口贸易有限公司公章',
+    sealCheckboxLabel: '加盖湖北易通红色公章',
+    bank: {
+      beneficiaryName: 'Hubei Yitong Automobile Import And Export Trading Co., Ltd.',
+      beneficiaryAccountNumber: '3996000879031',
+      swiftCode: 'CITIHKHX or CITIHKHXXXX',
+      countryRegion: 'HongKong',
+      beneficiaryAddress:
+        '26/F., TOWER ONE, TIME SQUARE 1 MATHESON STREET CAUSEWAY BAY HK',
+      beneficiaryBank: 'CITIBANK, N.A., HONG KONG BRANCH',
+      beneficiaryBankAddress: 'Champion Tower, Three Garden Road, Central, Hong Kong',
+      bankCode: '006',
+      branchCode: '391',
+      attention: '',
+    },
+  },
 };
 
 export const DEFAULT_BANK_INFO: BankInfo = ACCOUNT_PROFILES.zhixun.bank;
@@ -70,6 +93,7 @@ export const DEFAULT_BANK_INFO: BankInfo = ACCOUNT_PROFILES.zhixun.bank;
 export const DEFAULT_BANKS_BY_ACCOUNT: Record<AccountProfileId, BankInfo> = {
   zhixun: { ...ACCOUNT_PROFILES.zhixun.bank },
   zhituoda: { ...ACCOUNT_PROFILES.zhituoda.bank },
+  yitong: { ...ACCOUNT_PROFILES.yitong.bank },
 };
 
 export function formatPiDate(dateObj = new Date()): string {

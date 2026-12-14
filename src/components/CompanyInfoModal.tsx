@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import { AccountProfileId, BankInfo, SellerInfo } from '../types/pi';
 import {
+  ACCOUNT_ORDER,
   ACCOUNT_PROFILES,
   DEFAULT_BANKS_BY_ACCOUNT,
   DEFAULT_SELLER_INFO,
@@ -32,12 +33,13 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
   const [draftBanks, setDraftBanks] = useState<Record<AccountProfileId, BankInfo>>({
     zhixun: { ...banksByAccount.zhixun },
     zhituoda: { ...banksByAccount.zhituoda },
+    yitong: { ...banksByAccount.yitong },
   });
   const [editingAccountId, setEditingAccountId] = useState<AccountProfileId>(activeAccountId);
 
   if (!isOpen) return null;
 
-  const currentBank = draftBanks[editingAccountId];
+  const currentBank = draftBanks[editingAccountId] || DEFAULT_BANKS_BY_ACCOUNT[editingAccountId];
 
   const updateCurrentBank = (patch: Partial<BankInfo>) => {
     setDraftBanks((prev) => ({
@@ -54,6 +56,7 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
     setDraftBanks({
       zhixun: { ...DEFAULT_BANKS_BY_ACCOUNT.zhixun },
       zhituoda: { ...DEFAULT_BANKS_BY_ACCOUNT.zhituoda },
+      yitong: { ...DEFAULT_BANKS_BY_ACCOUNT.yitong },
     });
   };
 
@@ -77,7 +80,7 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
               卖方公司与收款账户信息 (Seller &amp; Bank)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              已内置「杭州智寻」与「香港智拓达」两套收款账户与对应公章，可按需切换或修改
+              已内置「杭州智寻」「香港智拓达」「湖北易通」三套收款账户与对应公章，可按需切换或修改
             </p>
           </div>
           <button
@@ -150,8 +153,8 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
               <h3 className="text-xs font-semibold text-slate-500 tracking-wide">
                 开户行信息 (Bank Account)
               </h3>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md">
-                {(['zhixun', 'zhituoda'] as AccountProfileId[]).map((id) => {
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-md">
+                {ACCOUNT_ORDER.map((id) => {
                   const prof = ACCOUNT_PROFILES[id];
                   const active = editingAccountId === id;
                   return (
@@ -159,7 +162,7 @@ export const CompanyInfoModal: React.FC<CompanyInfoModalProps> = ({
                       key={id}
                       type="button"
                       onClick={() => setEditingAccountId(id)}
-                      className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
